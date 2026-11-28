@@ -1137,6 +1137,7 @@ font output for the same face folder, not identical repository files: later comm
 | v0.11.0 | 14e03fc | merge of PR #28 |
 | v0.12.0 | 7713ddd | merge of PR #29; the later commit that adds the Tiki Terminal example changed none of the three font sources |
 | v0.13.0 | 850ccb4 | merge of PR #31 |
+| v0.14.0 | a580cfa | merge of PR #36 |
 
 **0.6.0 is ambiguous.** Tag v0.6.0 is 1c032ad. The unreleased commit c5b4abb, on the 0.7.0 branch, also set `VERSION` to 0.6.0, and
 its `gen.js` and `export.js` differ from the tag's; it reached `main` only inside 0.7.0 (aa4b9ae), so it has no tag. A face built by it
