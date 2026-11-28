@@ -29,7 +29,7 @@ recipe, and the digests of the outlines as drawn now.
   text is one line per recipe and does not set every key. It cannot show the italic, the multiplier 1.65 or a pair outside the line. The kern clearance is held by
   measurement in `tests/test_square_end_spacing.py`, which this reading does not replace.
 - The reading changed no verdict word. Every verdict keeps its word and takes the date of this reading; the text of each verdict is unchanged, except one stale clause: the records since 2026-11-16 said the `scotch` italic "is refused", which has been false since 0.7.0 (`references/genres.md`, section 4); this record states what is true (Impasse review of 0.14.0, F006).
-- Operator ruling (`genre-review-acceptance`): pending. It rules that a spacing-only re-read is enough, and adds the node 20 and 22 digests from the `record-baseline` workflow run.
+- Operator ruling (`genre-review-acceptance`): not asked as a separate question. On 2026-11-28 the operator approved recording the baseline and merging 0.14.0, and the node 20 and 22 digests were added from the `record-baseline` run named under the digests. Whether a spacing-only re-read at Regular is enough was not ruled on by itself.
 
 ## Verdicts
 
@@ -49,15 +49,39 @@ recipe, and the digests of the outlines as drawn now.
 ## Outline digests
 
 For each recipe: sha256 over `[mult, key, polygons]` for every key of `G` in sorted order, roman, mult 1, 1.25 then 1.5, each coordinate rounded to 0.01, as
-`tests/test_genres.py::current_digests()` computes it, from `scripts/gen.js` as 0.14.0 draws. All ten differ from the 0.13.0 record's. Only the node 26 digests are
-recorded, from `current_digests()` under node 26 (26.13.1, darwin) on this machine. The node 20 and 22 digests are not recorded: this session did not run them, so
-`tests/test_genres.py` fails on those majors with the instructions to record them until `genre-review-acceptance` adds them. The test recomputes the digests under the running node and fails with
+`tests/test_genres.py::current_digests()` computes it, from `scripts/gen.js` as 0.14.0 draws. All ten differ from the 0.13.0 record's. The node 26 digests
+come from `current_digests()` under node 26 (26.13.1, darwin) on this machine. The node 20 and 22 digests come from the `record-baseline` workflow run
+46162617843 (2026-11-28, on commit 23f7a86, whose `gen.js` is commit 7f9ddd6's); for each node the macOS and Ubuntu jobs gave the same ten digests. The test recomputes the digests under the running node and fails with
 "the genre verdict for <id> is stale" when the digest recorded for that node major differs. If it fails after a deliberate change to a recipe or to `gen.js`, the remedy is a new
 render review (`genres.md` section 6) and a new record, not editing the digest.
 
 ```json digests
 {
  "by_node_major": {
+  "20": {
+   "didone": "a049b7bc098d5c5a84219de4dc0446bab0b01d595e77bb5d317c2748dd22b6a9",
+   "fatface": "89e228b01ebd5c81a90c2415abcae399517416bb242cc4fe2e519e633965d9f9",
+   "scotch": "a675ae354142ee9de59f32d8e20dc43989713caec4345c0ca024ebe155a28118",
+   "clarendon": "601af23f74c3464e802b3e1e82f23bc8438698bc8269a6e43341fc3bcf815e70",
+   "slab": "3f5d813c960f2d74b7dd9373a38d908afa76c66f2b762ea2fa45a3775b9879d0",
+   "grot": "ef8293fc8c158343f373a02922c4cbf5a04c54223f3e8b0f7b31151baac7e459",
+   "geometric": "94c169d32dc7264a3a74e45b2d1991d84a78d1cb5bfd54d3de4f5b9b8404befd",
+   "reverse": "57149ccfb66784ecbc838d3edf8b2647d0954ffd87487e144809fcbd4762da68",
+   "opsz-text": "7fea707bc9a47a932963d79f0debe621f96addb000b9dde54762b95e12f8b8c6",
+   "opsz-display": "d34a3c0cd810843beff5014291e4e14d236765a42d284b8b2965a2be77b897c1"
+  },
+  "22": {
+   "didone": "a049b7bc098d5c5a84219de4dc0446bab0b01d595e77bb5d317c2748dd22b6a9",
+   "fatface": "89e228b01ebd5c81a90c2415abcae399517416bb242cc4fe2e519e633965d9f9",
+   "scotch": "a675ae354142ee9de59f32d8e20dc43989713caec4345c0ca024ebe155a28118",
+   "clarendon": "601af23f74c3464e802b3e1e82f23bc8438698bc8269a6e43341fc3bcf815e70",
+   "slab": "3f5d813c960f2d74b7dd9373a38d908afa76c66f2b762ea2fa45a3775b9879d0",
+   "grot": "ef8293fc8c158343f373a02922c4cbf5a04c54223f3e8b0f7b31151baac7e459",
+   "geometric": "94c169d32dc7264a3a74e45b2d1991d84a78d1cb5bfd54d3de4f5b9b8404befd",
+   "reverse": "57149ccfb66784ecbc838d3edf8b2647d0954ffd87487e144809fcbd4762da68",
+   "opsz-text": "7fea707bc9a47a932963d79f0debe621f96addb000b9dde54762b95e12f8b8c6",
+   "opsz-display": "d34a3c0cd810843beff5014291e4e14d236765a42d284b8b2965a2be77b897c1"
+  },
   "26": {
    "didone": "a049b7bc098d5c5a84219de4dc0446bab0b01d595e77bb5d317c2748dd22b6a9",
    "fatface": "89e228b01ebd5c81a90c2415abcae399517416bb242cc4fe2e519e633965d9f9",
