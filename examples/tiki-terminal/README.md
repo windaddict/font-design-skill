@@ -20,7 +20,9 @@ Stated exactly, because a rounded-up status would mislead:
   "Il1" reads as three glyphs.
 - This folder builds and passes its self-checks (`build.py`, including `--check`), the eight tests of
   `tests/test_tiki_terminal.py` (the approved design, the lean, the gap floors and the font suite less six
-  tests) and the FontBakery gate with two accepted findings.
+  tests) and the FontBakery gate with two accepted findings, as built by skill 0.14.0 on 2026-11-27
+  (the gate read "0 unaccepted, 2 accepted").
+  Since 0.14.0 the generator reads stroke edges, and the zero list below was measured again for it.
 - A person has not yet reviewed the built font's spacing at display sizes. That review is the plan's
   `spacing-review` item, which is the operator's (`docs/plan-tiki-terminal.md`).
 - No font file is in the repository, this face's included (`NOTICE.md`). `out/` is git-ignored.
@@ -76,34 +78,56 @@ six tests (see "Known limits"). `tests/test_tiki_terminal.py` holds the same exp
 
 ## Numbers
 
-From the build that wrote the face (`out/manifest.json`, 2026-11-27 after round 5 of the design review, skill 0.13.0, node 26.13.1; the glyph and cmap counts and the vertical metrics and word space are from the 0.12.0 build of 2026-11-25, which 0.13.0 does not change):
+From the build that wrote the face (`out/manifest.json`, 2026-11-27 after the 0.14.0 spacing change, skill 0.14.0, node 26.13.1; the glyph and cmap counts and the vertical metrics and word space are from the 0.12.0 build of 2026-11-25, which 0.13.0 does not change):
 
 | Quantity | Value |
 |---|---|
 | Glyphs, cmap entries | 140, 137 |
-| Kern pairs written | 2,822 (5,499 before the zero pairs below) |
+| Kern pairs written | 3,386 (5,582 with only the fourteen real values below and no zero pairs) |
 | Points per master | 156,010 raw, 21,826 after decimation (the same in all four masters) |
 | Minimum stroke, Regular and Lean | 78.78 units (floor 78), at `_` |
 | Minimum stroke, Bold and Bold Lean | 118.18 units (floor 118), at `ë` |
 | Worst fold after decimation | 4.13 units (Regular, `1`) and 0.7 (Bold, `Ñ`) |
-| woff2 size | 71,060 bytes (budget 102,400) |
+| woff2 size | 72,700 bytes (budget 102,400) |
+| Raster self-check, decimation | reads 55 at `Bold@80px` and `BoldLean@80px`, `quotedblright`; budget 58 (48 before 0.14.0, where the reading was 42 at most) |
 | Vertical metrics | ascender 1010, descender -293, line gap 0 (`line-height: normal` reads 1.303 em) |
 | Word space | 256 (Regular), 273 (Bold) |
 
 ## Spacing
 
-The generator reads each glyph's spacing profile from polygon points only (`profs` in `glyph()`, 54 bins
-of 20 units). A square stroke end (`j`, `butt` or `cut`) is one straight segment with two points, so the
-bins between its corners read whatever lies behind the end. The automatic kern then sees a wider gap than
-the outlines leave, and its clearance clamp reads the same profile, so the clamp does not stop the bar end.
-This face has square ends on most strokes, so its automatic kerns pull some pairs together until the
-outlines touch.
+Since 0.14.0 the generator reads each glyph's spacing profile from every edge of the outline, in each of its
+54 bins of 20 units (`binProfile` in `scripts/gen.js`). Before that it read polygon points only. A square
+stroke end (`j`, `butt` or `cut`) is one straight segment with two points, so the bins between its corners
+read whatever lay behind the end; the automatic kern saw a wider gap than the outlines left, and its clearance
+clamp read the same profile, so the clamp did not stop the bar end. This face has square ends on most
+strokes, so its automatic kerns pulled some pairs together until the outlines touched.
 
-Measured at the five locations of `tests/pair_gap.py` (Regular, Bold, Lean, Bold Lean and the middle at
-550 and 50), on the 0.12.0 build: 367 two-character pairs cross, 531 come under 12 units and 624 come under 16, before any
-suppression.
+Measured on the 0.13.0 generator, built with only the fourteen real values below: 424 pairs of the kern set
+touch or cross, 606 come under 12 units and 724 under 16 (`tests/pair_gap.py`, five locations: Regular, Bold,
+Lean, Bold Lean and the middle at 550 and 50). On the 0.12.0 build, before any suppression, 367 two-character
+pairs crossed and 531 came under 12. With the 0.14.0 generator the same build has 2 pairs that touch or cross,
+38 under 12, 77 under 16 and 2,229 under 30 (plan prototype; the finished tree's scan of the committed face
+reads 0 under 12). In every master no pair of glyphs outside the `prof` set (`2 4 5 7 Z z e E` and the accented `e`, which the profile reads
+from a substitute body) comes under the clearance `14 + 0.05 W` in any 20-unit bin where both have ink, and no pair
+reaches the kern's +80 cap (`tests/test_square_end_spacing.py`, which leaves the `prof` glyphs out; 1,948 to 3,604 pairs per master did on 0.13.0).
 
-What the face does about it: `kerning.hand` holds 2,711 zero pairs (re-measured for 0.13.0, which moves the cut corners of the `cane` and `totem` strokes onto their edges, after round 1 of the design review redrew the `t` foot, after round 2 raised the limit to 30 units, after round 3 redrew the brackets, after round 4 redrew the zero, the `I` and the accents, and after round 5 widened the zero). A zero hand pair makes `export.js` skip
+The zero list stays, and the generator does not remove the need for it. Three causes remain, and none is the
+point profile:
+
+1. The 30-unit rule is stricter than the kern's clearance. The clamp holds a pair at `14 + 0.05 W`: 19.7 units
+   at Regular and 22.55 at Bold. Most of the 2,229 pairs under 30 sit between 15 and 30 units, where the
+   clamp puts them.
+2. The clamp is horizontal and per bin. Two outlines in neighbouring bins can be closer than either bin's
+   horizontal gap (`T|w` is 8.8 units at Bold, the `w` tucked under the bar).
+3. A kern is interpolated between masters and the profile is not. `:|4` and `;|4` touch at the middle
+   location only: the kern is -153 at Regular and -31 at Bold.
+
+A face that wants 30 units from the generator itself needs a clearance it can set. That would be a new
+parameter, and it is not part of this change.
+
+What the face does about it: `kerning.hand` holds 2,225 zero pairs (re-measured for 0.14.0: 519 of the
+0.13.0 list dropped and 33 added; the plan's prototype counted 514 and 36, and the finished build gave these
+numbers). A zero hand pair makes `export.js` skip
 the automatic kern for that pair, so the two glyphs sit on their sidebearings (8 units or more each). The
 list holds every pair of kern-set keys, with the three ligature keys, whose outlines came closer than 30
 units at any of the five locations. The limit was 16 units until round 2 of the design review
@@ -118,7 +142,10 @@ at -30 (the automatic -99 tucked the stem into the `c`, so "cl" read as "d"); `C
 under 30 units and it is now a zero pair. Round 1 also set `[|y`, `n|]` and `]|?`; round 3 lengthened the
 bracket arms and left those pairs to the 30-unit rule. Round 3 set `t|'` -15 (the automatic -50 put the
 apostrophe on the `t` crossbar in "Tonight's"). `tests/test_tiki_terminal.py` lists all fourteen as
-`NONZERO_HAND`.
+`NONZERO_HAND`. The fourteen values and the four review zeros were set by eye on pages drawn with the old
+sidebearings, and the sidebearings under them have moved (the advance of `E` grows by 24 to 33 units). None
+of the automatic values the pairs replace has come to its hand value. Whether each value still looks right is
+the operator's reading (`tiki-hand-pairs-ruling` of `docs/plan-square-end-spacing.md`).
 
 Four zero pairs come from round 3 of the design review, not from the measurement: `2|.`, `2|,`, `D|S` and
 `R|D`. Their outlines are 30 units or more apart, yet they drew as one shape at 40 to 51 px ("$12.00",
@@ -126,10 +153,13 @@ Four zero pairs come from round 3 of the design review, not from the measurement
 must carry them over. A hand pair must name kern-set keys: `>` is not one, and a pair naming it
 fails the build in `feaLib` (`build.py`'s `gname` has no glyph name for it).
 
-Regenerate the list after a change to the glyphs, the concepts or the track: build with `"hand": {}`
-(keeping the fourteen real values and the word-space pairs), run `tests/pair_gap.py --under 30`, and put its
-output in `kerning.hand` with the four review zeros. The list exists because of the generator limit above. When the generator reads
-stroke edges instead of polygon points, drop it.
+Regenerate the list after a change to the glyphs, the concepts, the track or the generator: copy the folder
+without `out/` to a scratch directory, set `kerning.hand` there to the fourteen real values only
+(`kerning.space` is a separate key and stays), build the copy, run
+`tests/pair_gap.py --font <this font.json> --woff2 <copy>/out/TikiTerminal-VF.woff2 --under 30`, and put its
+output in `kerning.hand` with the fourteen real values and the four review zeros. The raster budget of the
+build (decimation 58, reading 55) moved with the sidebearings, not with an outline: the 0.14.0 outlines are
+0.13.0's moved along x, and the reading moved with the sub-pixel position the sidebearing gives.
 
 What the tests hold (all contour distance at the five named locations):
 

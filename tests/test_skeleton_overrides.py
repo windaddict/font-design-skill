@@ -13,6 +13,7 @@ test fail before the code existed); unset, the real one. Every override fixture 
 """
 import hashlib
 import json
+import math
 import os
 import pathlib
 import re
@@ -165,6 +166,29 @@ def bract_pair(tmp_path_factory):
             "file": over / "skeletons.js"}
 
 
+def lay_title(title, master):
+    """A title laid from one master of an export: its glyph advances (rounded half up, as JavaScript Math.round does), its kern
+    pairs and its word space, as export.js layTitle() lays it. Returns the width and the list of kern pairs the lay looked up."""
+    table = {(p[0], p[1]): p[2] for p in master["kerns"]}
+    text = title.replace("\u2018", "'").replace("\u2019", "'").replace("\u00a0", " ")
+    seq, i = [], 0
+    while i < len(text):
+        if text[i:i + 2] in ("fi", "fl", "ff"):
+            seq.append(text[i:i + 2])
+            i += 2
+        else:
+            seq.append(text[i])
+            i += 1
+    x, prev, pairs = 0, None, []
+    for k in seq:
+        if prev is not None:
+            pairs.append((prev, k))
+            x += table.get((prev, k), 0)
+        x += master["space"] if k == " " else math.floor(master["glyphs"][k]["adv"] + 0.5)
+        prev = k
+    return x, pairs
+
+
 def test_an_override_reaches_every_master_and_nothing_else(bract_pair):
     """bract-shoulder.js (candidate B7) on a copy of examples/bract/font.json: in every master the glyphs whose outline, record or
     minimum width differ from the bare export are exactly h, m, n, r and n-tilde (through the rerun); no advance, title width or
@@ -178,9 +202,21 @@ def test_an_override_reaches_every_master_and_nothing_else(bract_pair):
         a, b = bare["masters"][n], over["masters"][n]
         assert changed_glyphs(a, b) == sorted(["h", "m", "n", "r", "ñ"]), f"{n}: changed {changed_glyphs(a, b)}"
         assert [k for k in a["glyphs"] if a["glyphs"][k]["adv"] != b["glyphs"][k]["adv"]] == [], f"{n}: an advance moved"
-        assert a["titles"] == b["titles"] and a["space"] == b["space"], f"{n}: titles or the word space moved"
+        assert a["space"] == b["space"], f"{n}: the word space moved"
         ka, kb = {(p[0], p[1]): p[2] for p in a["kerns"]}, {(p[0], p[1]): p[2] for p in b["kerns"]}
         assert set(ka) == set(kb), f"{n}: the kern pair list changed"
+        # A title's width is its advances plus its kerns, and the override moves kerns by hundredths of a unit that round to whole
+        # units, so the titles are not equal. Lay each title here from the export's own advances, kerns and word space (the way
+        # export.js layTitle() does), require that lay to reproduce `titles` on both exports (so it can observe), then require that
+        # each title's difference between the exports is the sum, over the title's pairs, of the differences of their kerns.
+        for t in a["titles"]:
+            for master in (a, b):
+                width, pairs = lay_title(t, master)
+                assert width == master["titles"][t], f"{n}: the test's lay of {t!r} is {width}, the export says {master['titles'][t]}"
+            pairs_a = lay_title(t, a)[1]
+            assert pairs_a == lay_title(t, b)[1], f"{n}: {t!r} lays other pairs in the two exports"
+            moved = sum(kb.get(p, 0) - ka.get(p, 0) for p in pairs_a)
+            assert b["titles"][t] - a["titles"][t] == moved, f"{n}: {t!r} differs by {b['titles'][t] - a['titles'][t]}, its kerns by {moved}"
         worst = max((abs(ka[p] - kb[p]) for p in ka), default=0)
         assert worst <= 1, f"{n}: a kern pair moved by {worst}"
     assert "skeletons skeletons.js: overrides G h, G m, G n, G r; re-derives G ñ" in bract_pair["log"], bract_pair["log"][-800:]

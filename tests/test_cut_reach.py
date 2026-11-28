@@ -14,13 +14,15 @@ How the measures work. tests/cut_end_probe.js (its header defines every figure) 
             the stroke. `at` is the corner's place along the uncut edge. Reach is a straight-line distance, and on a curved edge a
             corner that moved by `reach` sits farther along the edge, so the samples between the two are the cut's own, not beyond it.
             (The earlier measure, `beyond`, counted from the first sample outside the straight-line reach and read those as beyond.)
-The second test compares the whole generator with the previous release's, glyph by glyph.
+The second test compares the whole generator with the previous release's, glyph by glyph; since 0.14.0 the previous release is given the
+shipped edge reader (tests/old_generator.py), so the comparison holds what changed apart from the way the spacing profile is read.
 
 FONT_DESIGN_CUT_SCRIPTS names another copy of the whole scripts/ folder (see tests/test_cut_ends.py); unset, the real one.
 """
 import subprocess
 
 import test_cut_ends as ce  # the probe runner, the Cane concept and the shipped concepts, shared with the spike tests
+from old_generator import read_edges
 
 # the last commit that changed scripts/gen.js before 0.11.0
 GEN_0_10_0 = "d9974f3"
@@ -49,6 +51,7 @@ def _old_generator(tmp_path):
     old = tmp_path / "old" / "gen.js"
     old.parent.mkdir()
     old.write_text(r.stdout, encoding="utf-8")
+    read_edges(old, ce.SCRIPTS / "gen.js")  # 0.10.0 given the shipped edge reader (tests/old_generator.py)
     return old
 
 

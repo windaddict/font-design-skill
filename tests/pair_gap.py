@@ -1,7 +1,10 @@
 """Measures how close two neighbouring glyphs of a built variable font come (tests/test_tiki_terminal.py, and the list of pairs to suppress).
 
-WHAT IT'S FOR: the generator spaces a pair from a profile of polygon points, so a square stroke end can be seen at the wrong height and
-the automatic kern can pull two letters together until their outlines touch (the Tiki Terminal README, "Spacing"). A test that holds a
+WHAT IT'S FOR: the generator spaces a pair from a profile of the outline's edges (since 0.14.0; before that, of polygon points, which
+missed a square stroke end), and the automatic kern still leaves a pair closer than the operator's 30-unit rule for three reasons: the
+kern's clearance is 14 + 0.05 x weight, which is under 30 units; the clamp works bin by bin, so two outlines in neighbouring bins can be
+closer than either bin's horizontal gap; and a kern is interpolated between masters while the profile is not, so a pair can touch at a
+middle location only (the Tiki Terminal README, "Spacing"). The list of pairs this module prints is the zero list for those pairs. A test that holds a
 face to a minimum gap needs the gap itself, and the person who builds the face needs the list of pairs whose automatic kern to
 suppress with a zero hand pair. This module gives both: `scan` measures, the command line prints the list.
 

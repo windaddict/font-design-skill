@@ -54,6 +54,7 @@ from conftest import REPO, node, run
 sys.path.insert(0, str(REPO / "tests"))
 import baseline_digest as bd  # noqa: E402
 from joint_changes import OUTLINES, RECORDS, kern_pair_allowed  # noqa: E402
+from old_generator import read_edges  # noqa: E402
 
 GEN = pathlib.Path(os.environ.get("FONT_DESIGN_WEIGHT_GEN", REPO / "scripts" / "gen.js"))
 # the scripts/ folder whose build.py builds the "new" side of the 0.5.0 build comparison (test f); a copy must have VERSION in the folder above it
@@ -253,12 +254,25 @@ def load_build(path, name):
 
 @pytest.fixture(scope="module")
 def old_tree(tmp_path_factory):
-    """The 0.5.0 tree (scripts and examples) from git archive, so its build.py and export.js can be run beside this tree's."""
+    """The 0.5.0 tree (scripts and examples) from git archive, so its build.py and export.js can be run beside this tree's. Since 0.14.0 the profile reads
+    polygon edges, so the old generator is given the shipped edge reader (tests/old_generator.py read_edges) and the comparison holds what changed since that
+    release apart from the way the profile is read. Its examples take this tree's `raster` setting, because the old budget refuses the Driftwood build with the
+    new sidebearings."""
     d = tmp_path_factory.mktemp("tree-0.5.0")
     archive = subprocess.run(["git", "-C", str(REPO), "archive", BASELINE_REV, "scripts", "examples"], capture_output=True)
     assert archive.returncode == 0, f"git archive {BASELINE_REV} failed: {archive.stderr.decode()[:300]}"
     subprocess.run(["tar", "-x", "-C", str(d)], input=archive.stdout, check=True)
     assert (d / "scripts" / "build.py").is_file() and (d / "examples" / "neutral" / "font.json").is_file()
+    read_edges(d / "scripts" / "gen.js", GEN)  # since 0.14.0 the profile is read from edges: hold everything but the reader
+    # the old tree's own raster self-check runs at the old budget, which the new sidebearings can exceed (0.14.0): it takes this tree's setting
+    for example in sorted((d / "examples").iterdir()):
+        mine = REPO / "examples" / example.name / "font.json"
+        if (example / "font.json").is_file() and mine.is_file():
+            cfg = json.loads((example / "font.json").read_text())
+            want = json.loads(mine.read_text()).get("raster")
+            if want is not None:
+                cfg["raster"] = want
+                (example / "font.json").write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
     return d
 
 

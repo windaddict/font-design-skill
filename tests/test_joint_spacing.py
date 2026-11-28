@@ -1,6 +1,8 @@
 """Spacing stays where 0.9.0 put it: no advance, spacing profile or kern moves except the G's and the italic r's.
 
-WHAT IT'S FOR: 0.10.0 cuts several ends differently (a slanted corner cut, a level cut on a leaning serif end, a bracket on a leaning
+WHAT IT'S FOR: (Since 0.14.0 the 0.9.0 generator it compares with is given the shipped edge reader, tests/old_generator.py, so the comparison
+holds what 0.10.0 changed apart from the way the profile is read.) 0.10.0 cuts several ends differently (a slanted corner cut, a level cut on a leaning serif
+end, a bracket on a leaning
 edge), and an italic group reads its sidebearings from the 20 unit bins between the baseline and the x-height or cap line only, so a
 moved corner can move an advance by accident (the italic Z by 47 units at mult 1.3, the z by 57 at mult 1.5, without the guard).
 The generator therefore reads the spacing profile from the polygon as 0.9.0 cut it (`prof`, docs/plan-serif-joint-jags.md section
@@ -47,6 +49,7 @@ node = _mod.node
 run = _mod.run
 
 from joint_changes import ADVANCES, GEN_0_9_0, KERN_BOUND_G_RIGHT, kern_move_bound  # noqa: E402
+from old_generator import read_edges  # noqa: E402
 
 SCRIPTS = pathlib.Path(os.environ.get("FONT_DESIGN_JOINT_SCRIPTS", REPO / "scripts"))
 PROBE = REPO / "tests" / "joint_spacing_probe.js"
@@ -70,6 +73,7 @@ def test_no_advance_profile_or_kern_moved_outside_g_and_the_italic_r(tmp_path):
     assert git.returncode == 0, f"git show {GEN_0_9_0}:scripts/gen.js failed: {git.stderr.decode()[:300]}"
     old = tmp_path / "gen-0.9.0.js"
     old.write_bytes(git.stdout)
+    read_edges(old, SCRIPTS / "gen.js")  # 0.9.0 given the shipped edge reader: only what 0.10.0 changed apart from the reader is compared
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(EXAMPLES)) as pool:
         results = dict(zip(EXAMPLES, pool.map(lambda e: probe(old, e), EXAMPLES)))
     bad_glyphs, bad_kerns, over_bound = [], [], []

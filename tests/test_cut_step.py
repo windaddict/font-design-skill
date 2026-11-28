@@ -48,7 +48,10 @@ def make_swelled_face(dest):
     """`ce.make_face(dest)` (a copy of examples/neutral with `cut` stem ends at 32 degrees) with `swell: 0.35` in both concepts. The
     swell thins the middle of a stroke to 44.5 to 63.1 units, under the neutral hairline floors, and the woff2 grows to 106,396 bytes,
     over the neutral size budget of 102,400. Neither is the defect under test, and on 0.12.0 the build stops at the fold check before
-    either, so the floors drop to 75 percent and the budget rises to 131072 in both files that carry them."""
+    either, so the floors drop to 75 percent and the budget rises to 131072 in both files that carry them. The decimation raster budget
+    rises from 48 to 53 in font.json: the swelled face's outlines moved along x when the spacing profile began to read every edge
+    (0.14.0), and the build of tests/test_cut_short.py reads 50 at `DisplayBold@80px` `z` (budget 48 refuses it), measured 2026-11-27;
+    53 is that reading plus 3."""
     ce.make_face(dest)
     text = (dest / "concepts.js").read_text(encoding="utf-8")
     assert text.count("swell: 0.02,") == 2, f"examples/neutral/concepts.js: 'swell: 0.02,' occurs {text.count('swell: 0.02,')} times, expected twice"
@@ -61,6 +64,8 @@ def make_swelled_face(dest):
                     node[k] = {n: int(x * 0.75) for n, x in v.items()}
                 elif k == "size_budget_bytes":
                     node[k] = 131072
+                elif k == "decimation" and isinstance(v, (int, float)):
+                    node[k] = 53
                 else:
                     relax(v)
         elif isinstance(node, list):

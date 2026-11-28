@@ -38,11 +38,11 @@ generator now refuses it beside `tear: true`; the teardrop keeps its default `dr
 outlines are the same.
 
 **The kerning is not the same on sparse pairs.** This example keeps the skill's default
-`kerning.sparse_cap` (−50), so at each of the five reviewed locations 103 to 144 of the 4,100 kern values
+`kerning.sparse_cap` (−50), so at each of the five reviewed locations 103 to 144 of the 4,100 kern values (0.13.0 figures; 0.14.0 emits 4,029 pairs and the capped values were not counted again)
 (pairs with a period, hyphen, dash, colon or quote) sit at −50 where the shipped font has more (`.|Y` −102 at
 Regular, `endash|five` −170 at Bold). The site's own `font.json` sets `sparse_cap: null` and reproduces the
 shipped kerning. This file is not changed to match, because it is one of the five backward-compatibility
-groups (`tests/fixtures/baseline.json`). For Bract the two settings emit the same 4,100 pairs (measured):
+groups (`tests/fixtures/baseline.json`). For Bract the two settings emit the same 4,100 pairs (measured on 0.13.0, not again for 0.14.0, which emits 4,029):
 every pair the −50 cap touches still reaches the threshold of 12. That is a fact about these two values, not
 about the parameter. A cap closer to zero than the threshold, 0 for instance, takes sparse pairs out of the list.
 
@@ -51,7 +51,7 @@ about the parameter. A cap closer to zero than the threshold, 0 for instance, ta
 Shipped as hopsafari.com's display face on 2026-11-15 (site commit `90a085c`) after three
 design-review rounds, an Impasse plan review (13 findings) and a diff review with one re-review
 (8 + 5 findings), all accepted. Exported with this repository's generator: 131 glyphs per master,
-4,100 kern pairs, 156,184 → 28,547 points per master at eps 1, minimum interior strokes 41.6 /
+4,029 kern pairs (4,100 on 0.13.0, before the spacing profile read every edge), 156,184 → 28,547 points per master at eps 1, minimum interior strokes 41.6 /
 51.0 / 32.8 / 40.2 units (TextRegular / TextBold / DisplayRegular / DisplayBold), 0 folded edges,
 worst decimated excursion 7.83 (`ç`, DisplayBold). The shipped record's figures were 155,042 →
 28,457 points and 41.61 / 50.99 / 32.78 / 40.16; the point difference is exactly the `™` glyph this

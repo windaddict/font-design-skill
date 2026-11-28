@@ -1,5 +1,7 @@
 # Plan: Tiki Terminal, a fourth example face in `examples/tiki-terminal/`, as built
 
+*Since 0.14.0 (2026-11-27) the generator reads stroke edges, and the zero list was re-measured for it; see `docs/plan-square-end-spacing.md`. The body below is history and is not changed.*
+
 WHAT IT'S FOR: the skill has three example faces, all serif, and none uses a per-face skeleton file, cut
 stem ends or a custom axis. This plan adds Tiki Terminal, the operator-approved open display face, as a
 buildable face folder, holds it to its approved design with tests, and puts it in the smoke run. It is
