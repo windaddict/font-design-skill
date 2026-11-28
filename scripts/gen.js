@@ -57,6 +57,10 @@
  *      to the parallel line through that corner. Before, both corners moved along the end tangent, so on a curved terminal or a
  *      swelled stroke the shortened corner stood off the edge as a step, and export.js counted the step of a swelled stem as a
  *      folded edge (issue #27).
+ *  14. The spacing profile reads edges (0.14.0). binProfile() reads every edge of the polygons in every 20-unit bin it crosses, not
+ *      only the polygon points, so the cap of a square stroke end no longer reads whatever lies behind it (issue #33). Every advance
+ *      and every automatic kern can move. A `prof` body is still what is read where one exists. Outlines move along x only, by one
+ *      amount per glyph.
  */
 /* ---------- Skeletons: centre lines in font units (1000/em, baseline 0, y up) ----------
    Each stroke: d = path (M/L/C absolute), a/b = start/end type.
@@ -998,8 +1002,8 @@ function strokePolys(pts, closed, flags, P, ch, out, joins, trace, joinIds, U, t
   // corner showed above the wedge. The run of points at that end of each edge that lies above `line` is pinned down to it, inside the
   // wedge. Only the end's own run is walked, so a stroke that rises above the line elsewhere keeps its shape, and the count of points
   // is unchanged, so masters stay compatible. The pin moves along the stroke's own edge (x shifts by the lean times the drop). `unsunk` is the body as it was (as 0.9.0 cut it, `legacyBody`, when an end is cut differently now): glyph() measures the spacing profile on it, because the
-  // profile reads polygon points and the wedge has none along its long right edge, so the sunk body would read as a notch and move
-  // advances and kerns although no ink moved on either side.
+  // profile reads the sunk body's edges, and above the x-line the sunk body still reads differently (the wedge covers the notch only
+  // inside the band), so it would move the profile and the kerns that read it although no ink moved on either side.
   var unsunk = null;
   if (P.headSink > 0 && !UPPERISH.test(ch)) {
     ends.forEach(function (e) {
@@ -1150,6 +1154,37 @@ function fitSkeleton(src, P, key) {
 /* ---------- Glyph building, spacing and kerning ---------- */
 var BIN = 20, BMIN = -260, NB = 54;
 function binOf(y) { return Math.floor((y - BMIN) / BIN); }
+/* binProfile: the spacing profile of a glyph, read from the EDGES of its polygons and not only their points.
+ * WHAT IT'S FOR: the profile sets the sidebearings and is what kern() reads, so an edge the profile misses is ink
+ * that two letters can be pushed into (issue #33: the cap of a square stroke end is one segment with two points, so
+ * the bins between its corners read whatever lay behind it, and automatic kerns pulled square ends together until
+ * the outlines touched). The exact guarantee: L[b] and R[b] are the least and greatest x of the outline of the polygons
+ * given, inside bin b's band (y from BMIN + b * BIN to BMIN + (b + 1) * BIN). A point belongs to the bin binOf gives
+ * it, so a point on a boundary belongs to the bin above. An edge belongs to every bin it has length in, and is read
+ * there at its two ends inside the band, which are its extremes there because an edge is straight. minX and maxX are
+ * the extremes over the points. A bin no edge enters stays Infinity and -Infinity. It reads the polygons it is given:
+ * glyph() passes `profs`, which holds a `prof` body where a stroke has one. The crossing is computed from the LOWER end
+ * of the edge to the upper, whichever way the polygon runs, because glyph() flips some polygons and reads a `prof`
+ * unflipped, so one edge is walked in both directions and interpolating in walking order differs in the last place.
+ * It touches nothing of Node: the concept pages splice this file into a browser page. */
+function binProfile(polys) {
+  var minX = Infinity, maxX = -Infinity, Lb = new Array(NB).fill(Infinity), Rb = new Array(NB).fill(-Infinity);
+  function put(b, x) { if (b >= 0 && b < NB) { if (x < Lb[b]) Lb[b] = x; if (x > Rb[b]) Rb[b] = x; } }
+  polys.forEach(function (p) {
+    for (var i = 0; i < p.length; i++) {
+      var q = p[i], r = p[(i + 1) % p.length];
+      if (q[0] < minX) minX = q[0]; if (q[0] > maxX) maxX = q[0];
+      put(binOf(q[1]), q[0]);
+      if (q[1] === r[1]) continue;
+      var lo = q[1] < r[1] ? q : r, hi = q[1] < r[1] ? r : q;
+      for (var j = Math.max(binOf(lo[1]) + 1, 0); j <= NB && BMIN + j * BIN <= hi[1]; j++) {
+        var x = lo[0] + (hi[0] - lo[0]) * (BMIN + j * BIN - lo[1]) / (hi[1] - lo[1]);
+        put(j - 1, x); put(j, x);
+      }
+    }
+  });
+  return { minX: minX, maxX: maxX, L: Lb, R: Rb };
+}
 var cache = {};
 function stable(v) {
   // undefined and null are different parameters to params() (dropAmt: undefined takes the default, null
@@ -1364,7 +1399,7 @@ function glyph(key, P) {
       [tA ? Object.assign({ dir: tA.dirM }, buriedIn(tA.sj, si)) : null, tB ? Object.assign({ dir: tB.dirM }, buriedIn(tB.sj, si)) : null], [tA ? tA.id : "-", tB ? tB.id : "-"]);
   });
   // orient: ring loops pair up; the larger loop of each pair fills, the smaller cuts the hole
-  // profs is what the spacing profile reads: the drawn polygon, unless a head sink kept the unsunk body
+  // profs is what the spacing profile reads (edge by edge, binProfile): the drawn polygon, unless a head sink or a cut end kept the body as 0.9.0 cut it
   var polys = [], runs = [], profs = [];
   function flip(pts, rs) { // reversing a polygon maps index i to len-1-i, so each run flips too
     var L = pts.length;
@@ -1383,11 +1418,7 @@ function glyph(key, P) {
       polys.push(f.pts); runs.push(f.runs); profs.push(it.prof || f.pts);
     }
   }
-  var minX = Infinity, maxX = -Infinity, Lb = new Array(NB).fill(Infinity), Rb = new Array(NB).fill(-Infinity);
-  profs.forEach(function (p) { p.forEach(function (q) {
-    if (q[0] < minX) minX = q[0]; if (q[0] > maxX) maxX = q[0];
-    var b = binOf(q[1]); if (b >= 0 && b < NB) { if (q[0] < Lb[b]) Lb[b] = q[0]; if (q[0] > Rb[b]) Rb[b] = q[0]; }
-  }); });
+  var pr = binProfile(profs), minX = pr.minX, maxX = pr.maxX, Lb = pr.L, Rb = pr.R;
   var top = UPPERISH.test(key) ? 700 : P.xh, b0 = binOf(0), b1 = binOf(top), Dmax = 0.2 * top;
   if (P.italic) {
     // the italic measures only the band between the baseline and the x-height or cap height, so f
@@ -1525,7 +1556,7 @@ function conceptById(list, id) {
   return c;
 }
 if (typeof module !== "undefined") {
-  module.exports = { G: G, GI: GI, LIGS: LIGS, DEG: DEG, DROP_AMT_DEFAULT: DROP_AMT_DEFAULT, S: S, D: D, ring: ring, params: params, glyph: glyph, kern: kern,
+  module.exports = { G: G, GI: GI, LIGS: LIGS, DEG: DEG, DROP_AMT_DEFAULT: DROP_AMT_DEFAULT, S: S, D: D, ring: ring, params: params, glyph: glyph, binProfile: binProfile, kern: kern,
     layWord: layWord, wrap: wrap, keysFor: keysFor, UPPERISH: UPPERISH, sampleCounts: sampleCounts, loadConcepts: loadConcepts, conceptById: conceptById,
     applySkeletons: applySkeletons, DERIVED: DERIVED };
 }

@@ -3,7 +3,10 @@ its font suite.
 
 WHAT IT'S FOR: the example is the skill's fourth fixture and the only one with a skeleton file, cut stem ends and a custom axis (LEAN).
 Its parameters are an operator's decisions (axes, instances, names, characters) and measured facts (a gap floor, a list of pairs whose
-automatic kern is suppressed). These eight tests fail when the face drifts from either. The plan is .claude/plans/tiki-terminal-example.md
+automatic kern is suppressed). Since 0.14.0 the generator spaces a pair from every edge of a stroke, so the list no longer works around a
+square stroke end the profile missed. It holds the operator's 30-unit rule, which is stricter than the 14 + 0.05 x weight clearance the
+automatic kern keeps, and the pairs where two outlines meet across neighbouring bins or only at a middle location (tests/pair_gap.py,
+README "Spacing"). These eight tests fail when the face drifts from either. The plan is .claude/plans/tiki-terminal-example.md
 (docs/plan-tiki-terminal.md once released).
 
 The levels, lowest first:
@@ -82,6 +85,9 @@ NONZERO_HAND = {
     "t|'": -15,
 }
 
+# The zero list as a whole holds the operator's 30-unit rule (the automatic kern keeps 19.7 units at Regular and 22.55 at Bold) and the pairs
+# that touch between bins or only at a middle location, not a square stroke end the profile missed (0.14.0, where the profile reads
+# every edge). It is why the kern floor is 3,000 written pairs: the 0.14.0 build writes 3,386.
 # Zero pairs set by the design review (round 3, 2026-11-27), not by the measurement: their outlines are 30 units or more apart, yet they
 # drew as one shape on the page ("$12.00", "RECORDS"). They are the one named exception to "every zero pair is one the measurement
 # found".
@@ -419,7 +425,7 @@ def _union_scan(woff2, limit, kern_set):
 
 def test_every_suppressed_pair_is_one_the_measurement_found(face, built):
     expected = {"zero_pairs_at_least_400": True, "not_found_under_31": [], "under_29_not_suppressed": [],
-                "not_kern_set_keys": [], "kern_pairs_at_least_2500": True, "review_zeros_missing": [],
+                "not_kern_set_keys": [], "kern_pairs_at_least_3000": True, "review_zeros_missing": [],
                 "hand_values_differ": {}}
     font = face["font"]
     if _bad(font):
@@ -446,7 +452,7 @@ def test_every_suppressed_pair_is_one_the_measurement_found(face, built):
                 "not_found_under_31": sorted(z for z in zero if z not in high and z not in REVIEW_ZEROS),
                 "under_29_not_suppressed": sorted(p for p in low if p not in zero and p not in NONZERO_HAND),
                 "not_kern_set_keys": sorted(z for z in zero if z not in rx_ok),
-                "kern_pairs_at_least_2500": built["manifest"]["groups"]["roman"]["kern_pairs"] >= 2500,
+                "kern_pairs_at_least_3000": built["manifest"]["groups"]["roman"]["kern_pairs"] >= 3000,
                 "review_zeros_missing": sorted(z for z in REVIEW_ZEROS if hand.get(z) != 0),
                 "hand_values_differ": {k: hand.get(k) for k, v in NONZERO_HAND.items() if hand.get(k) != v},
             }

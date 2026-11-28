@@ -13,7 +13,8 @@ The concepts with a `cut` end are left out (found per file with tests/cut_end_pr
 `field` of bract and `windswept` of driftwood, so a new `cut` concept is noticed): 0.13.0 redraws their `cut` ends, so their drawing
 differs from 0.11.0's for a reason that is not the lean, and nothing here compares their lean with 0.11.0's.
 The floors keep the test from passing on nothing: it compares at least 6500 draws, and at least 6500 of them are of letters that lean.
-The amount 0.045 is restated nowhere in this file; the old generator is the reference.
+The amount 0.045 is restated nowhere in this file; the old generator is the reference. Since 0.14.0 it is given the shipped edge reader
+(tests/old_generator.py), so the comparison holds what changed apart from the way the spacing profile is read.
 
 FONT_DESIGN_WONK_SCRIPTS names another copy of the whole scripts/ folder (see tests/test_wonk_amount.py); unset, the real one.
 """
@@ -23,6 +24,8 @@ import os
 import pathlib
 import pathlib as _pl
 import subprocess
+
+from old_generator import read_edges
 
 # Load tests/conftest.py by path: a combined run with scripts/tests/ puts that folder's conftest in sys.modules as
 # "conftest", so a plain `from conftest import ...` would get the wrong module.
@@ -53,6 +56,7 @@ def test_an_unset_wonkamount_draws_what_0_11_0_drew(tmp_path):
     old = tmp_path / "old" / "gen.js"
     old.parent.mkdir()
     old.write_text(r.stdout, encoding="utf-8")
+    read_edges(old, GEN)  # 0.11.0 given the shipped edge reader (tests/old_generator.py): only what changed apart from the reader is compared
     draws = []
     found = set()
     for f in CONCEPT_FILES:

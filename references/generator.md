@@ -362,7 +362,12 @@ they come from the unfitted skeleton.
 ## 8. Spacing and kerning
 
 **Sidebearings.** Each glyph's left and right profiles are measured in 54 bins of 20 units from
-y = −260. Over the bins between the baseline and the top (`xh`, 500 unless the concept sets it, or 700 for `UPPERISH` glyphs: capitals,
+y = −260 (`binProfile` in `gen.js`, since 0.14.0). **What a bin reads, exactly:** the least and greatest x of the outline
+of the polygons the profile is given, inside that bin's band. Every edge counts in every bin it has length in, read at
+its two ends inside the band, which are its extremes there because an edge is straight; a point on a bin boundary belongs
+to the bin above. Up to 0.13.0 a bin read only the polygon points inside it, so a bin that a two-point segment crossed
+(the cap of a square stroke end, the long edge of a beak, a taper or a serif) read whatever lay behind it (issue #33).
+Over the bins between the baseline and the top (`xh`, 500 unless the concept sets it, or 700 for `UPPERISH` glyphs: capitals,
 figures and the punctuation that stands cap-high), the mean edge depth `mL`, `mR` is taken with
 each bin's depth capped at `0.2 × top`. Then
 
@@ -378,8 +383,10 @@ The word space is `210 + 0.3·W + 2·track` (the exporter emits it per master).
 **With `headSink` set** (section 4), the profile of each stem body is measured on the body as it was before the sink, so advances, sidebearings and
 automatic kerns equal the concept's without the key (checked in `tests/test_head_sink.py` on the Driftwood example's `driftwood` concept, roman and italic,
 and on a built face; in the font suite on a synthetic concept. The sweep over every shipped serif concept checks the outline only). That is the exact
-guarantee. It is not a claim that the profile follows the sunk outline: the profile reads polygon points and the wedge has none along its long right edge, so
-the sunk body would read as a notch there although no ink moved.
+guarantee. It is not a claim that the profile follows the sunk outline: up to 0.13.0 the profile read polygon points, and the wedge has none along its long
+right edge, so the sunk body would have read as a notch there although no ink moved. Since 0.14.0 the profile reads edges, so a profile taken from the sunk body
+reads the wedge's edge and no longer moves an advance on the font suite's fixture (the edge covers the notch inside the band); it still moves the
+profile above the x-line (`docs/plan-square-end-spacing.md`, section 0.7, last point). The `prof` keeps the spacing of the body before the sink either way.
 
 **Spacing is read from `prof`, the polygon as 0.9.0 cut it (0.10.0).** `glyph()` measures a polygon's profile from its `prof` when it has
 one, else from its points. Since 0.10.0 three constructions carry a `prof`: the head sink (the body before the sink, as in 0.9.0, or
@@ -390,7 +397,11 @@ baseline and the x-height or cap line) would read a moved corner as a different 
 lost 47 units of advance at mult 1.3 and the italic `z` 57 at mult 1.5. **The exact guarantee:** for every glyph except `G`
 and the italic `r`, whose skeletons were redrawn, the advance and the two 54-bin profiles are the values 0.9.0 computes in a concept with no `cut` end. **The kern guarantee, exactly.** Of the kern pairs a font ships, the ones 0.10.0 changes are, in a roman group, pairs with `G` on the left and, in an italic group, pairs that contain `G` or `r`. Before rounding, a roman pair with `G` on the right and another glyph on the left also moves: it reads the `G`'s left profile, and the redrawn bowl's sample points shift that profile. On the three examples 639 such pairs move (Bract 207, Driftwood 147, neutral 285), by 0.0364 units at most, and `tests/test_joint_spacing.py` holds each of them under 0.05 units. `export.js` rounds an automatic kern to a whole unit (`Math.round`) and `build.py` writes that whole number, so a move this small changes a shipped value only where it crosses a rounding boundary, and then by 1 unit. On the three examples it changes none: the one pair that crosses, the Driftwood roman Bold's `ú` before `G` (-21.5065 to -21.4970, which round to -22 and -21), is outside Driftwood's `kerning.set`, so it is never written to the font. Every other automatic kern is the value 0.9.0 computes, to 1e-9 units. This is measured on the three examples and is not a claim about another face: `update-check.py` reports the kern values that change before a site adopts 0.10.0. It is not a claim that the profile follows the
 ink: at those ends the ink differs from the profile by the corner triangle or the bracket sliver that moved, up to 24.3 units (the
-roman `Z`'s tooth).
+roman `Z`'s tooth). **Since 0.14.0 the guarantee is a statement about edges:** the `prof` body is read edge by edge like any other
+polygon, and measured with the edge reader on both sides, against the 0.9.0 generator given the same reader, no advance or profile
+moves outside `G` and the italic `r`, no kern moves outside the three rules of `tests/joint_changes.py`, and the bounded moves are
+0.0164, 0.0167 and 0.0372 units at most on the neutral, Bract and Driftwood examples, under the bound of 0.05
+(`docs/plan-square-end-spacing.md`, section 0.3, prototype).
 
 **Cut ends (0.11.0).** A `cut` end carries no `prof`, and the clip runs in the `legacy` pass too, so the spacing profile of a glyph with a
 `cut` end follows the clipped outline: the spike points no longer count as ink. The advances and kerns of a concept with `cut` ends therefore
@@ -405,23 +416,29 @@ ink in under 35 % of the band's bins (a hyphen, a dash, a period, a quote), is c
 `kerning.sparse_cap` (default **−50**; `null` switches the cap off), because its mean gap is measured
 at one height only and runs away (the hyphen before `S` in "Eighty-Seventh" hit −170 and crowded the
 S in a cold dry run of this skill; trap 34). Bract sets `null`: its kerning was reviewed before the
-cap existed (`.|Y` −102 at Regular and −149 at Bold), and taking the cap would change its reviewed
+cap existed (`.|Y` −101 at Regular and −147 at Bold since 0.14.0; −102 and −149 before), and taking the cap would change its reviewed
 spacing, which is a design change and not a build fix; then
-`k ≥ minClear − minRaw` with `minClear = 14 + 0.05·W`, which keeps a pair from closing under the clearance **where the profile has a point to read**; then
-clamped at **+80**. Pairs of two figures are skipped (figures keep their own spacing). The automatic
+`k ≥ minClear − minRaw` with `minClear = 14 + 0.05·W`; then
+clamped at **+80**. **The clamp's exact promise (0.14.0):** at each master, for the polygons the profile reads, the horizontal gap
+between the two glyphs in every 20-unit bin where both have ink is at least `minClear`, unless the +80 cap stopped the kern first. The cap does stop some: on the finished tree the italic `f` before `T`, `V`, `Y` and
+others, 5 to 19 ordered pairs per italic master of the neutral and Driftwood examples, by up to 31.9 units (Driftwood italic Medium).
+It is not a contour distance (two outlines in neighbouring bins can be closer), it holds at the masters and not between them, and it
+says nothing about the drawn outline of a glyph that reads a `prof` body: a pair involving such a glyph may come closer than the
+clearance outside Tiki Terminal, where nothing has measured it (`tests/test_square_end_spacing.py` leaves the `prof` glyphs out). Pairs of two figures are skipped (figures keep their own spacing). The automatic
 pass never sees the word space, so a letter whose ink sits far left of its advance at the baseline
 (`f`, whose arm sets the advance) leaves a wide gap before the next word; that is a `kerning.space`
 pair (`["f", " ", -25]` in the neutral example; trap 35), not a generator change.
 
-**The clamp's exact limit (found on Tiki Terminal, 2026-11-25).** The spacing profile (`profs` in `glyph()`, 54 bins of 20 units) is built from
-polygon points only, and the clamp reads the same profile. A square stroke end (`j`, `butt` or `cut`) is one straight segment with two points, so
-the bins between its corners read whatever lies behind the end: the left profile of Tiki Terminal's Bold `z` reads 8 units in one bin of its bottom
-bar and 278 to 334 in the bar's other bins. The mean rule then pulls the pair together and the clamp does not stop it, so "no pair closes under the
-clearance" holds only where the profile has a point. Measured on the built face (contour distance at five locations, `tests/pair_gap.py`): 367
-two-character pairs cross, 531 come under 12 units and 624 under 16, and on the exported masters 431 pairs of the 5,929 in the kern set come under
-10 units at Bold, against 122 on the neutral example's TextBold and 143 on the Driftwood example's Bold. A serif end has many points, which is why
-the serif examples show less. The face works around it with zero hand pairs and does not change `gen.js` (`examples/tiki-terminal/README.md`,
-"Spacing"). Reading stroke edges instead of points would change font output for every face, so it needs an opt-in or a version.
+**The clamp's limit up to 0.13.0 (found on Tiki Terminal, 2026-11-25).** Up to 0.13.0 the profile was built from polygon points
+only, and the clamp read the same profile. A square stroke end (`j`, `butt` or `cut`) is one straight segment with two points, so the bins
+between its corners read whatever lay behind the end: the left profile of Tiki Terminal's Bold `z` read 8 units in one bin of its bottom bar
+and 278 to 334 in the bar's other bins, and the clamp did not stop the mean rule pulling the pair together. Tiki Terminal built with only its
+14 non-zero hand pairs had 424 kern-set pairs that touch or cross (`tests/pair_gap.py`, five locations); with 0.14.0 it has 2. **Three causes
+remain** after the fix, and none is the point profile (`docs/plan-square-end-spacing.md`, section 0.4): the clearance is about 20 units
+(19.7 at Regular, 22.55 at Bold), less than a face's own rule may be (Tiki Terminal asks for 30, so it keeps a zero list of 2,225 pairs);
+the clamp is horizontal and per bin, so a glyph tucked under a bar can come closer (`T|w`, 8.8 units at Bold); and a kern is interpolated
+between masters while the profile is not, so `:|4` and `;|4` touch at the middle location only. A clearance a face can set is a separate
+change.
 
 **What the exporter emits.** `kerning.set` in font.json is a regex over single-character keys
 (ligatures always join). A pair enters the list when `|auto| ≥ kerning.threshold` (12 in Bract,
@@ -454,6 +471,9 @@ glyph the generator lacks. Bract emitted 4,100 pairs; the Example template 4,186
   `serifPoly` only and saw no change on a `diag` stem.
 - Sidebearings are measured over the band between the baseline and the x-height or cap height
   only (`cMin`/`cMax`), so `f` hooks and tails overhang their neighbours instead of being spaced.
+  Since 0.14.0 the band also sees the end of a sheared bar: its outer corner lies outside the band, so a band
+  that read points never saw the bar's end, and the italic `z`, `Z`, `2` and `7` gained the most advance of any
+  glyph (neutral italic Bold `z` +76.7; CHANGELOG 0.14.0).
   `J`'s descender hook may hang only 90 units into the previous letter's space. The apostrophe is
   spaced by the same band, and its tail ends at y 505 with a flare whose ink dips below the x-line, so
   the band sees only the tail's foot and the sheared body above it runs 30 to 53 units past the advance

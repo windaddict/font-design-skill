@@ -1,5 +1,5 @@
 {
-  "$comment": "The Driftwood example parameters: Driftwood (movingavg.com, 2026-11-14) re-expressed for this skill as a wght-only roman and a wght-only italic, each its own variable font. Driftwood shipped as five static CFF fonts from a union build; this is the same design through the variable pipeline, built and self-checked here but never design-reviewed in this form. Parameters only, MIT like the rest of the repo. The name table is neutral: the family is 'Driftwood Example' and the owner strings are placeholders, because the name Driftwood MA identifies the site's face and is not licensed for reuse as a font name (NOTICE.md). names.fs_type is 4 (Preview & Print), the usual setting for a proprietary face: the site this configuration came from licenses its font to that site only. typo_metrics is the precedent's override (hhea and typo both carry 760/-240, line gap 0).",
+  "$comment": "The Driftwood example parameters: Driftwood (movingavg.com, 2026-11-14) re-expressed for this skill as a wght-only roman and a wght-only italic, each its own variable font. Driftwood shipped as five static CFF fonts from a union build; this is the same design through the variable pipeline, built and self-checked here but never design-reviewed in this form. Parameters only, MIT like the rest of the repo. The name table is neutral: the family is 'Driftwood Example' and the owner strings are placeholders, because the name Driftwood MA identifies the site's face and is not licensed for reuse as a font name (NOTICE.md). names.fs_type is 4 (Preview & Print), the usual setting for a proprietary face: the site this configuration came from licenses its font to that site only. typo_metrics is the precedent's override (hhea and typo both carry 760/-240, line gap 0). raster.budget.decimation is 54 since 0.14.0: the spacing profile reads edges, so every glyph's outline is the 0.13.0 outline moved along x and the sub-pixel position of the render moved with it; the italic Regular@80px V reads 51 levels (the roman Bold@80px exclam reads 48), measured on the finished tree, and the budget is that reading plus 3 (references/fallbacks.md, trap 31).",
   "family": "Driftwood Example",
   "version": "1.000",
   "concepts": "concepts.js",
@@ -54,7 +54,7 @@
   },
   "titles": ["AI Agents Need an Org Chart", "Don't Hire a Fractional CTO", "Moving Average Inc."],
   "size_budget_bytes": 102400,
-  "raster": { "budget": { "decimation": 48, "union": 48, "seam": 24 }, "sizes": [16, 40, 80] },
+  "raster": { "budget": { "decimation": 54, "union": 48, "seam": 24 }, "sizes": [16, 40, 80] },
   "fold_units": { "raw": 4, "decimated": 10 },
   "decimation_eps": 1,
   "typo_metrics": { "ascender": 760, "descender": -240 },

@@ -206,8 +206,16 @@ def test_diff_renders_every_instance_at_every_size(tmp_path, folders):
     n_points = len(g.coordinates)
     tuples = [v for v in font["gvar"].variations["o"] if v.axes.get("wght", (0, 0, 0))[1] == 1.0]
     assert tuples, "the neutral roman's `o` has no gvar tuple peaking at the weight maximum"
+    orig, end_pts, _ = g.getCoordinates(font["glyf"])
     for v in tuples:
-        v.coordinates = [(dx + 60, dy) if i < n_points else (dx, dy) for i, (dx, dy) in enumerate(v.coordinates)]
+        if any(c is None for c in v.coordinates):
+            # A None delta means "interpolate this point": fill it first, or adding 60 to the others leaves it behind and the edit
+            # does not move every point of the `o`.
+            # gvar carries four phantom points (advance and bearings) after the outline's; fontTools wants them in the coordinates, not in the end points
+            phantoms = [(0, 0)] * 4
+            v.calcInferredDeltas(list(orig) + phantoms, list(end_pts))
+        assert all(c is not None for c in v.coordinates), "a delta of the `o` is still None after the inferred deltas were filled"
+        v.coordinates = [(round(dx) + 60, round(dy)) if i < n_points else (round(dx), round(dy)) for i, (dx, dy) in enumerate(v.coordinates)]
     save_woff2(font, after / "Sampler-VF.woff2")
     r, out, data = diff(tmp_path, before, after, "--sizes", *SIZES)
     assert r.returncode == 0, r.stderr

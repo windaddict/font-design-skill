@@ -25,6 +25,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 from conftest import SCRIPTS, group_woff2
 from fontTools.misc.roundTools import otRound
 from fontTools.pens.recordingPen import RecordingPen
@@ -279,7 +280,10 @@ def test_opening_quotes_lie_inside_their_advance(group, instance_name, instance,
     three roundings of at most 0.5 on an integer result, so at most 1; at an intermediate the masters' own discrepancies interpolate and the
     three values round again, so at most 2 (the neutral `Medium Italic` reads 12 / 11 at wght 500 in whole units, 12.00 / 10.60 before
     rounding). The closing quotes keep the apostrophe-derived advances: at a master, `quotedblright` is the apostrophe's advance plus 1.45 of
-    its ink width within a unit. That rule is checked at the masters only, and at an intermediate the advance must be the masters'
+    its ink width within 2 units (the ink width comes from coordinates the font stores rounded, so it is off by up to 1; the factor
+    makes that 1.45; and the two whole numbers compared each carry a rounding of up to 0.5, which adds up to 1 more, so two whole
+    numbers can differ by 2; the neutral roman Regular reads 389 against 387 with the 0.14.0 spacing). That rule is checked at the masters only, and at an
+    intermediate the advance must be the masters'
     advances mixed at its location (fontTools' VariationModel, within a unit): an intermediate's advances are the masters' mixed by HVAR, but
     its ink width is not a mix (an extreme can pass to another point), so the rule does not hold there (the Driftwood example's roman
     Medium advances 312, the masters' mix 311.6, while 1.45 of its own ink width gives 308; 0.7.0 asserted it there and failed on that
@@ -299,7 +303,7 @@ def test_opening_quotes_lie_inside_their_advance(group, instance_name, instance,
     ap_adv = static["hmtx"]["quoteright"][0]
     dbl_adv = static["hmtx"]["quotedblright"][0]
     if at_master:
-        assert abs(dbl_adv - round(ap_adv + 1.45 * (ap_max - ap_min))) <= 1, \
+        assert abs(dbl_adv - round(ap_adv + 1.45 * (ap_max - ap_min))) <= 2, \
             f"{where}: quotedblright advances {dbl_adv}, expected the apostrophe's {ap_adv} plus 1.45 ink widths ({round(ap_adv + 1.45 * (ap_max - ap_min))})"
     else:
         # at an intermediate the advance must be the masters' advances mixed at this location (fvar normalisation, then avar),
@@ -1415,14 +1419,33 @@ console.log(JSON.stringify(res));
 
 
 def band_profile(polys):
-    """Per 20-unit bin from y = -260: the leftmost and rightmost x of any polygon point in it (the documented measure, section 8)."""
+    """Per 20-unit bin from y = -260: the leftmost and rightmost x of the outline of `polys` inside the bin's band (the documented
+    measure, section 8, since 0.14.0). The exact guarantee: every edge is clipped to each band it has length in and x is taken at the
+    two ends of the clipped part, which are its extremes there because an edge is straight; every point also counts in
+    floor((y + 260) / 20), so a point on a band boundary belongs to the band above; a bin nothing reaches is None. Before 0.14.0 the
+    measure read polygon points only, and the cap of a square stroke end, one segment of two points, was invisible between its corners
+    (issue #33). This suite is a template a project copies, so it carries its own copy of the definition."""
     L, R = [None] * 54, [None] * 54
+
+    def put(b, x):
+        if 0 <= b < 54:
+            L[b] = x if L[b] is None else min(L[b], x)
+            R[b] = x if R[b] is None else max(R[b], x)
     for p in polys:
-        for x, y in p:
-            b = math.floor((y + 260) / 20)
-            if 0 <= b < 54:
-                L[b] = x if L[b] is None else min(L[b], x)
-                R[b] = x if R[b] is None else max(R[b], x)
+        for i in range(len(p)):
+            (x0, y0), (x1, y1) = p[i], p[(i + 1) % len(p)]
+            put(math.floor((y0 + 260) / 20), x0)
+            if y0 == y1:
+                continue
+            if y0 > y1:
+                x0, y0, x1, y1 = x1, y1, x0, y0
+            for b in range(math.floor((y0 + 260) / 20), math.floor((y1 + 260) / 20) + 1):
+                lo, hi = max(y0, -260 + b * 20), min(y1, -260 + (b + 1) * 20)
+                if hi <= lo:
+                    continue
+                t = (x1 - x0) / (y1 - y0)
+                put(b, x0 + t * (lo - y0))
+                put(b, x0 + t * (hi - y0))
     return L, R
 
 
@@ -1504,6 +1527,66 @@ def test_xh_sets_the_spacing_band(cfg):
     wrong_k = restate_kern(run["a"], run["v"], run["n"], 500, W0)
     assert abs(want_k - wrong_k) > 1, f"the `a|v` kern is {want_k:.2f} over either band; the fixture cannot observe the kern band"
     assert abs(run["kern"] - want_k) < 0.05, f"xh 600: the `a|v` kern is {run['kern']:.3f}, the documented rule over a band of 600 gives {want_k:.3f}"
+
+
+SQUARE_END_FIXTURE = r"""
+const m = require(process.argv[1]);
+if ("\u00a4" in m.G) { console.log(JSON.stringify({ skip: true })); process.exit(0); }
+m.G["\u00a4"] = [m.S("M 100 700 L 100 0", "j", "j"), m.S("M 100 330 L 420 330", "j", "j")];
+const P = m.params(m.loadConcepts(process.argv[2])[0], 1), g = m.glyph("\u00a4", P);
+console.log(JSON.stringify({ adv: g.adv, polys: g.polys, W: P.W, W0: P.W0 || P.W, track: P.track, xh: P.xh, italic: !!P.italic }));
+"""
+
+
+def restate_right_sidebearing(polys, top, W0, track, W, profile):
+    """The right sidebearing the documented formula gives, as restate_sidebearing gives the left one: each bin's gap to the greatest x,
+    capped at 0.2 x top, averaged over the band [0, top), sbR = max(8, T - mR / 2). `profile` is the measure (band_profile, or a
+    point-only one to show what the fixture can tell apart)."""
+    _, R = profile(polys)
+    maxX = max(x for p in polys for x, y in p)
+    b0, b1 = math.floor(260 / 20), math.floor((top + 260) / 20)
+    cap = 0.2 * top
+    mR = sum(min(maxX - R[b], cap) if R[b] is not None else cap for b in range(b0, b1)) / (b1 - b0)
+    T = 30 + 0.36 * W0 - 0.25 * (W - W0) + track
+    return max(8, T - 0.5 * mR)
+
+
+def test_the_spacing_profile_reads_the_edge_of_a_square_end(cfg):
+    """A stem and a level bar with a square end (a synthetic glyph under the free key U+00A4, drawn with the project's first concept at
+    mult 1): the bar's end is one segment of two points, so a profile that reads points leaves the bins between its corners to whatever
+    lies behind it and the right sidebearing comes out too small (issue #33). The measured right sidebearing (`adv` less the greatest x)
+    must equal the documented formula over the edge-reading `band_profile` within 0.05, and must differ from the same formula over a
+    point-only profile (a local helper here) by more than 0.5, so the fixture can see the difference (the neutral concept: advance 436.55
+    with edges, 432.57 without). A project whose generator already draws U+00A4 skips.
+    Mutation: `profile-points-only` (the generator reads polygon points again)."""
+    node = shutil.which("node")
+    assert node, "node is not on PATH"
+    r = subprocess.run([node, "-e", SQUARE_END_FIXTURE, str(SCRIPTS / "gen.js"), str(cfg["_concepts"])], cwd=SCRIPTS, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    out = json.loads(r.stdout)
+    if out.get("skip"):
+        pytest.skip("the generator already draws U+00A4, so the synthetic glyph has no free key")
+
+    def points_only(polys):
+        L, R = [None] * 54, [None] * 54
+        for p in polys:
+            for x, y in p:
+                b = math.floor((y + 260) / 20)
+                if 0 <= b < 54:
+                    L[b] = x if L[b] is None else min(L[b], x)
+                    R[b] = x if R[b] is None else max(R[b], x)
+        return L, R
+    top = out["xh"]
+    assert not out["italic"], "the fixture assumes a roman concept: an italic group measures only the band's own extremes"
+    sbr = out["adv"] - max(x for p in out["polys"] for x, y in p)
+    args = (out["polys"], top, out["W0"], out["track"], out["W"])
+    want = restate_right_sidebearing(*args, band_profile)
+    wrong = restate_right_sidebearing(*args, points_only)
+    assert abs(want - wrong) > 0.5, \
+        f"the edge-reading and the point-only restatement both give a right sidebearing of {want:.2f}; the fixture cannot see the square end"
+    assert abs(sbr - want) < 0.05, (
+        f"the right sidebearing of the square-ended bar is {sbr:.3f}, the documented formula over the outline's edges gives {want:.3f} "
+        f"(over polygon points only: {wrong:.3f})")
 
 
 SPARSE_FIXTURE = r"""

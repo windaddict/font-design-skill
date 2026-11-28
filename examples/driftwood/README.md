@@ -48,9 +48,11 @@ pinned sampling, which the shipped fonts did not have. It is built and self-chec
 `flareAmt 0.28` was dropped (dead beside `tear: true`, issue #24); `dropAmt` stays at its default so
 the teardrops are unchanged.
 
-Exported with this repository's generator: roman 131 glyphs, 4,363 kern pairs, 156,184 → 20,193
+Exported with this repository's generator: roman 131 glyphs, 4,237 kern pairs (4,363 on 0.13.0), 156,184 → 20,193
 points per master, minimum interior strokes 30.5 / 50.4 units (floors 30 / 50), 0 folded edges;
-italic 4,806 pairs, 157,631 → 19,612 points, minima 30.4 / 39.6 (floors 30 / 39), 0 folded edges.
+italic 4,794 pairs (4,805 on 0.13.0), 157,631 → 19,612 points, minima 30.4 / 39.6 (floors 30 / 39), 0 folded edges.
 The site record's "48-unit Regular hairline" is that record's figure; the nominal is `88 × 0.36 =
 32`. The shipped fonts still carry issues #22 (fold lumps) and #23 (`quotedblleft` advance), both
 fixed in this generator and builder.
+
+`raster.budget.decimation` is 54 since 0.14.0: the spacing profile reads edges, so every glyph's outline is the 0.13.0 outline moved along x and the sub-pixel position of the render moved with it; the italic `Regular@80px` `V` reads 51 levels (the roman `Bold@80px` `exclam` reads 48), measured on the finished tree, and the budget is that reading plus 3 (`references/fallbacks.md`, trap 31).

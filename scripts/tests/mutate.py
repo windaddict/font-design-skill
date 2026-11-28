@@ -702,7 +702,9 @@ def mutations(h):
                       "for (var j = 0; j < n; j++) if (E[j][1] > line) E[j] = [E[j][0] + (line - E[j][1]) * leanK, line];"),
         expect="away from its serifed end")
     add("headsink-spacing: the spacing profile reads the sunk body", [HS],
-        lambda: h.rep(GEN, "profs.push(it.prof || f.pts);", "profs.push(f.pts);"), expect="headSink changed the advance of")
+        lambda: h.rep(GEN, "profs.push(it.prof || f.pts);", "profs.push(f.pts);"), expect="headSink changed the spacing profile of")
+    add("profile-points-only: the spacing profile reads polygon points again", ["test_the_spacing_profile_reads_the_edge_of_a_square_end"],
+        lambda: h.rep(GEN, "put(j - 1, x); put(j, x);", ""), expect="the right sidebearing of the square-ended bar")
     add("headsink-no-serifgrow: the depth ignores serifGrow", [HS],
         lambda: h.rep(GEN, "line = pts[k][1] - P.headSink * SW * P.serifH;", "line = pts[k][1] - P.headSink * (P.W0 || P.W) * P.serifH;"),
         expect="of the serif height")

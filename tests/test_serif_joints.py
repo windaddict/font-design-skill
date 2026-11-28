@@ -43,6 +43,7 @@ node = _mod.node
 run = _mod.run
 
 from joint_changes import ADVANCES, GEN_0_9_0, OUTLINES, RECORDS, kern_pair_allowed  # noqa: E402
+from old_generator import read_edges  # noqa: E402
 
 SCRIPTS = pathlib.Path(os.environ.get("FONT_DESIGN_JOINT_SCRIPTS", REPO / "scripts"))
 PROBE = REPO / "tests" / "joint_probe.js"
@@ -324,12 +325,14 @@ def _export(gen_dir, example, group, out):
 
 
 def gen_0_9_0_dir(tmp):
-    """The 0.9.0 generator from git, beside a copy of the export.js under test."""
+    """The 0.9.0 generator from git, beside a copy of the export.js under test. Since 0.14.0 the profile reads polygon edges, so the old generator is given the
+    shipped edge reader (tests/old_generator.py read_edges) and the comparison holds what changed since that release apart from the way the profile is read."""
     d = tmp / "old"
     d.mkdir()
     r = subprocess.run(["git", "-C", str(REPO), "show", f"{GEN_0_9_0}:scripts/gen.js"], capture_output=True)
     assert r.returncode == 0, f"git show {GEN_0_9_0}:scripts/gen.js failed: {r.stderr.decode()[:300]}"
     (d / "gen.js").write_bytes(r.stdout)
+    read_edges(d / "gen.js", SCRIPTS / "gen.js")  # the profile is read from edges, as in the generator under test
     shutil.copyfile(SCRIPTS / "export.js", d / "export.js")
     return d
 

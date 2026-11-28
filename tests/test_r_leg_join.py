@@ -13,7 +13,8 @@ declares (tests/joint_changes.py: the glyphs it redraws, the advances and kerns 
 still holds every other glyph to.
 
 FONT_DESIGN_R_GEN names another gen.js to measure (a scratch copy carrying a mutation); unset, the real one. The
-0.4.0 generator is read from git (BASELINE_REV) for the comparison tests, so they need a git checkout.
+0.4.0 generator is read from git (BASELINE_REV) for the comparison tests, so they need a git checkout. Since 0.14.0 it is given the
+shipped edge reader (tests/old_generator.py), so those tests hold what changed apart from the way the spacing profile is read.
 
 Mutations watched red (2026-11-18, by hand, each applied to scripts/gen.js and restored by digest; the log is in
 references/testing.md section 8): M1 the leg's `i` back to `""`; M2 the cut moved to the bar's far edge (the flush
@@ -44,6 +45,7 @@ from conftest import REPO, node, run
 
 sys.path.insert(0, str(REPO / "tests"))
 from joint_changes import ADVANCES, OUTLINES, RECORDS, kern_pair_allowed  # noqa: E402
+from old_generator import read_edges  # noqa: E402
 
 GEN = pathlib.Path(os.environ.get("FONT_DESIGN_R_GEN", REPO / "scripts" / "gen.js"))
 JUNCTION = REPO / "tests" / "r_leg_junction.js"
@@ -337,12 +339,15 @@ def gen_dir_under_test(tmp):
 
 
 def baseline_gen_dir(tmp):
-    """The 0.4.0 generator from git, beside a copy of export.js (unchanged by this change)."""
+    """The 0.4.0 generator from git, beside a copy of export.js (unchanged by this change). Since 0.14.0 the profile reads polygon edges, so the old generator
+    is given the shipped edge reader (tests/old_generator.py read_edges) and the comparison holds what changed since that release apart from the way the profile
+    is read."""
     d = tmp / "old"
     d.mkdir()
     r = subprocess.run(["git", "-C", str(REPO), "show", f"{BASELINE_REV}:scripts/gen.js"], capture_output=True)
     assert r.returncode == 0, f"git show {BASELINE_REV}:scripts/gen.js failed: {r.stderr.decode()[:300]}"
     (d / "gen.js").write_bytes(r.stdout)
+    read_edges(d / "gen.js", GEN)  # the profile is read from edges, as in the generator under test
     shutil.copyfile(REPO / "scripts" / "export.js", d / "export.js")
     return d
 

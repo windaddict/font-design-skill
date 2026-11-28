@@ -347,14 +347,14 @@ def bract_kerns(tmp_path, name, **kerning):
 
 
 def test_sparse_cap_null_lets_a_sparse_pair_pass_minus_fifty(tmp_path):
-    """Bract's kerning was reviewed before the cap existed: at Bold its `.|Y` is -149 and `-|S` -170. With
+    """Bract's kerning was reviewed before the cap existed: at Bold its `.|Y` is -147 and `-|S` -170. With
     kerning.sparse_cap null the export must give exactly those; with the key absent (the default) both sit at
     -50. Two exports in one test, so it is the parameter that is observed, not the default. Mutations watched
     red: export.js stops passing the cap to m.kern; kern() ignores its fourth argument; the default changed
-    to null (the absent-key export then reads -149)."""
+    to null (the absent-key export then reads -147)."""
     off = bract_kerns(tmp_path, "off", sparse_cap=None)["TextBold"]
     default = bract_kerns(tmp_path, "default", sparse_cap="DELETE")["TextBold"]
-    assert off[".|Y"] == -149 and off["-|S"] == -170, {k: off[k] for k in (".|Y", "-|S")}
+    assert off[".|Y"] == -147 and off["-|S"] == -170, {k: off[k] for k in (".|Y", "-|S")}
     assert default[".|Y"] == -50 and default["-|S"] == -50, {k: default[k] for k in (".|Y", "-|S")}
 
 
@@ -363,7 +363,7 @@ def test_the_kern_cache_keys_on_the_cap():
     second call in one process returns the first call's value (the class of defect the null-vs-undefined test
     above was written for). Called default, null, default in one process: -50, below -50, -50. Mutation watched
     red: the cap dropped from the cache id (the second call then returns the cached -50). The pair is `.|Y` in
-    Bract's text cut, which is -102 uncapped."""
+    Bract's text cut, which is -101 uncapped."""
     script = r"""
 const m = require(process.argv[1]); const P = m.params(m.loadConcepts(process.argv[2])[0], 1);
 const a = m.glyph(".", P), b = m.glyph("Y", P);
@@ -378,7 +378,7 @@ console.log(JSON.stringify([m.kern(a, b, P), m.kern(a, b, P, null), m.kern(a, b,
 
 
 def test_a_numeric_sparse_cap_reaches_the_exported_kerns(tmp_path):
-    """A cap other than -50 and null must reach kern() too: with -20 the Bold `.|Y` and `-|S`, -149 and -170
+    """A cap other than -50 and null must reach kern() too: with -20 the Bold `.|Y` and `-|S`, -147 and -170
     uncapped, export at -20 (Impasse review of this change, F003). The two tests above see only null and the
     absent key, so export.js replacing every number with -50 would pass them. Mutation watched red: export.js
     passing `SPARSE_CAP === null ? null : undefined` (every number becomes the default)."""
